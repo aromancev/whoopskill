@@ -36,6 +36,8 @@ Before using, you need to configure WHOOP API credentials:
 export WHOOP_CLIENT_ID=your_client_id
 export WHOOP_CLIENT_SECRET=your_client_secret
 export WHOOP_REDIRECT_URI=https://your-redirect-uri.com/callback
+# Optional: override token storage path for multi-account setups
+export WHOOP_TOKEN_FILE=~/.whoop-cli/tokens-personal.json
 ```
 
 Or create a `.env` file in your working directory.
@@ -45,7 +47,9 @@ Or create a `.env` file in your working directory.
 whoopskill auth login
 ```
 
-Tokens are stored in `~/.whoop-cli/tokens.json` and auto-refresh when expired.
+Tokens are stored in `~/.whoop-cli/tokens.json` by default and auto-refresh when expired.
+
+Set `WHOOP_TOKEN_FILE` to override token location (useful for multiple users/accounts on one machine).
 
 ## Usage
 
@@ -96,7 +100,7 @@ Important:
 - For automation, you must call `whoopskill auth refresh` periodically.
 
 Recommended pattern:
-- Run `whoopskill auth login` once interactively (creates `~/.whoop-cli/tokens.json`).
+- Run `whoopskill auth login` once interactively (creates the default `~/.whoop-cli/tokens.json`, or your `WHOOP_TOKEN_FILE` path if set).
 - Run a small periodic monitor that calls `whoopskill auth refresh` and performs a lightweight fetch.
 
 An example monitor script + systemd timer/cron examples are included here:

@@ -1,23 +1,38 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { TokenData, OAuthTokenResponse } from '../types/whoop.js';
 import { WhoopError, ExitCode } from '../utils/errors.js';
 
-const CONFIG_DIR = join(homedir(), '.whoop-cli');
-const TOKEN_FILE = join(CONFIG_DIR, 'tokens.json');
+const DEFAULT_TOKEN_FILE = join(homedir(), '.whoop-cli', 'tokens.json');
+
+function getTokenFilePath(): string {
+  const envPath = process.env.WHOOP_TOKEN_FILE?.trim();
+  if (!envPath) {
+    return DEFAULT_TOKEN_FILE;
+  }
+
+  // Resolve relative paths against current working directory
+  return resolve(envPath);
+}
+
+function getConfigDir(): string {
+  return dirname(getTokenFilePath());
+}
 
 // Refresh tokens 15 minutes before expiry to avoid race conditions
 const REFRESH_BUFFER_SECONDS = 900;
 
 function ensureConfigDir(): void {
-  if (!existsSync(CONFIG_DIR)) {
-    mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+  const configDir = getConfigDir();
+  if (!existsSync(configDir)) {
+    mkdirSync(configDir, { recursive: true, mode: 0o700 });
   }
 }
 
 export function saveTokens(response: OAuthTokenResponse): void {
   ensureConfigDir();
+  const tokenFile = getTokenFilePath();
 
   const data: TokenData = {
     access_token: response.access_token,
@@ -27,17 +42,18 @@ export function saveTokens(response: OAuthTokenResponse): void {
     scope: response.scope,
   };
 
-  writeFileSync(TOKEN_FILE, JSON.stringify(data, null, 2));
-  chmodSync(TOKEN_FILE, 0o600);
+  writeFileSync(tokenFile, JSON.stringify(data, null, 2));
+  chmodSync(tokenFile, 0o600);
 }
 
 export function loadTokens(): TokenData | null {
-  if (!existsSync(TOKEN_FILE)) {
+  const tokenFile = getTokenFilePath();
+  if (!existsSync(tokenFile)) {
     return null;
   }
 
   try {
-    const content = readFileSync(TOKEN_FILE, 'utf-8');
+    const content = readFileSync(tokenFile, 'utf-8');
     return JSON.parse(content) as TokenData;
   } catch {
     return null;
@@ -45,8 +61,9 @@ export function loadTokens(): TokenData | null {
 }
 
 export function clearTokens(): void {
-  if (existsSync(TOKEN_FILE)) {
-    writeFileSync(TOKEN_FILE, '');
+  const tokenFile = getTokenFilePath();
+  if (existsSync(tokenFile)) {
+    writeFileSync(tokenFile, '');
   }
 }
 
